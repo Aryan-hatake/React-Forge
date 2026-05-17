@@ -12,6 +12,7 @@ app.use(express.json())
 app.use(morgan("dev"))
 
 
+
 app.get("/api/sandbox/health",(req,res)=>{
     res.status(200).json({
         message:"health ok"
@@ -40,7 +41,9 @@ app.post("/api/sandbox/start",async (req,res)=>{
    return res.status(200).json({
     message:"Sandbox created successfully",
     sandboxId,
-    url:`${sandboxId}.preview.localhost`
+    response,
+    agentUrl:`${sandboxId}.agent.localhost`,
+    previewUrl:`${sandboxId}.preview.localhost`
    })
 })
 

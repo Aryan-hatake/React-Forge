@@ -26,6 +26,21 @@ export async function createPod(sandboxId) {
             requests: { cpu: "250m", memory: "500Mi" },
           },
         },
+        {
+          image: "agent",
+          imagePullPolicy: "IfNotPresent",
+          name: "agent-container",
+          ports: [
+            {
+              containerPort: 3000,
+              name: "agent-http",
+            },
+          ],
+          resources: {
+            limits: { cpu: "500m", memory: "1Gi" },
+            requests: { cpu: "300m", memory: "500Mi" },
+          },
+        },
       ],
     },
   };
