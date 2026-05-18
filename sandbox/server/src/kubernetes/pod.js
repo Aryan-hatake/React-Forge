@@ -10,11 +10,38 @@ export async function createPod(sandboxId) {
       },
     },
     spec: {
+      volumes: [
+        {
+          name:"workspace-volume",
+          emptyDir:{}
+        }
+      ],
+      initContainers:[
+        {
+          image:"template",
+          imagePullPolicy:"IfNotPresent",
+          name:"init-container",
+          command:["sh","-c","cp -r /workspace/. /seed/"],
+          volumeMounts:[
+            {
+              name:"workspace-volume",
+              mountPath:"/seed"
+            }
+          ],
+          
+        }
+      ],
       containers: [
         {
           image: "template",
           imagePullPolicy: "IfNotPresent",
           name: "sandbox-container",
+          volumeMounts:[
+            {
+              name:"workspace-volume",
+              mountPath:"/workspace"
+            }
+          ],
           ports: [
             {
               containerPort: 5173,
@@ -30,6 +57,12 @@ export async function createPod(sandboxId) {
           image: "agent",
           imagePullPolicy: "IfNotPresent",
           name: "agent-container",
+          volumeMounts:[
+            {
+              name:"workspace-volume",
+              mountPath:"/workspace"
+            }
+          ],
           ports: [
             {
               containerPort: 3000,
