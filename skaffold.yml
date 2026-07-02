@@ -1,0 +1,72 @@
+apiVersion: skaffold/v4beta13
+kind: Config
+metadata:
+  name: codebase-skaffold
+
+build:
+   tagPolicy:
+      sha256: {}
+   local:
+    push: false
+   artifacts:
+   - image: sandbox
+     context: sandbox/server
+     docker:
+       dockerfile: dockerfile
+     sync:
+       infer:
+         - "src/**"
+   - image: router
+     context: sandbox/router
+     docker:
+       dockerfile: dockerfile
+     sync:
+       infer:
+         - "src/**"
+   - image: agent
+     context: sandbox/agent
+     docker:
+       dockerfile: dockerfile
+     sync:
+       infer:
+         - "src/**"
+   - image: ai-agent
+     context: ai-orchestration
+     docker:
+       dockerfile: dockerfile
+     sync:
+       infer:
+         - "src/**"
+   - image: template
+     context: sandbox/template
+     docker:
+       dockerfile: dockerfile
+     sync:
+       infer:
+         - "src/**"
+
+manifests:
+  rawYaml:
+    - ./k8s/sandbox-deploy.yml
+    - ./k8s/sandbox-service.yml
+    - ./k8s/router-deploy.yml
+    - ./k8s/router-service.yml
+    - ./k8s/ai-deploy.yml
+    - ./k8s/ai-service.yml
+    - ./k8s/ingress.yml
+    - ./k8s/rbac.yml
+
+
+portForward:
+  - resourceType: service
+    resourceName: sandbox-service
+    port: 80
+    localPort: 3000
+  - resourceType: service
+    resourceName: router-service
+    port: 80
+    localPort: 3001
+  - resourceType: service
+    resourceName: ai-service
+    port: 80
+    localPort: 3002

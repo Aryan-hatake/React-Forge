@@ -9,20 +9,19 @@ kind: Role
 metadata:
   name: sandbox-role
 rules:
-  - apiGroups: [""]
-    resources: ["pods","services"]
-    verbs: ["create","get","list","delete"]
+- apiGroups: [""]
+  resources: ["pods","services"]
+  verbs: ["create","get","list","delete"]
     
---- 
+---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: sandbox-rolebinding
 subjects:
-  - kind: ServiceAccount
-    name: sandbox-sa
+- kind: ServiceAccount
+  name: sandbox-sa
 roleRef:
   kind: Role
   name: sandbox-role
   apiGroup: rbac.authorization.k8s.io
-  

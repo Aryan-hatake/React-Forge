@@ -5,13 +5,13 @@ export  async function createService(sandboxId) {
         metadata: {
             name:  `sandbox-service-${sandboxId}`,
             labels:{
-                app: 'sandbox',
+                app: 'sandbox-pod',
                 sandboxId: sandboxId
             }
         },
         spec:{
             selector: {
-                app: 'sandbox',
+                app: 'sandbox-pod',
                 sandboxId: sandboxId
             },
             ports: [

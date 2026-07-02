@@ -2,10 +2,30 @@ import express from 'express'
 import morgan from 'morgan'
 import fs from 'fs'
 import path from 'path'
-
+import pty from 'node-pty'
+import http from 'http'
+import { Server } from 'socket.io'
+import cors from 'cors'
 const app = express()
 
+const server = http.createServer(app)
+
+const io = new Server(server,{
+    cors: {
+        origin: "*",
+        methods: ["GET", "POST","PATCH","DELETE"]
+    }
+})
+
+
+
+app.use(cors({
+    origin : "*",
+    methods : ["GET", "POST","PATCH","DELETE"]
+}))
+
 app.use(morgan('dev'))
+app.use(express.json())
 
 app.get('/health', (req, res) => {
     res.status(200).json({
@@ -27,20 +47,46 @@ app.get('/ready', (req, res) => {
 
 const WORK_DIR = '/workspace'
 
+const shell = process.platform === 'win32' ? 'powershell.exe' : 'bash';
+const ptyProcess = pty.spawn(shell, [], {
+    name: 'xterm-color',
+    cols: 80,
+    rows: 30,
+    cwd: WORK_DIR,
+    env: process.env
+});
 
+ptyProcess.onData((data) => {
+    console.log(data)
+   io.emit("terminal-output",data)
+});
+
+io.on('connection',(socket)=>{
+    console.log(`user connected:  ${socket.id}`)
+
+    socket.on("terminal-input",(data)=>{
+        ptyProcess.write(data)
+    })
+
+
+
+    socket.on('disconnect', () => {
+    console.log(`User disconnected: ${socket.id}`);
+  });
+})
 /*
 @route: GET /list-files
 @description: List files
 @access: Private
 */
-app.get("/list-files",  (req, res) => {
+app.get("/list-files", (req, res) => {
 
     const files = []
 
     const listFiles = (dirPath) => {
-
-        const children = fs.readdirSync(dirPath,{
-            withFileTypes:true
+        console.log(dirPath)
+        const children = fs.readdirSync(dirPath, {
+            withFileTypes: true
         })
 
         children.forEach(child => {
@@ -54,9 +100,9 @@ app.get("/list-files",  (req, res) => {
                     listFiles(fullPath)
                 }
 
-            }else{
+            } else {
 
-                files.push(fullPath)
+                files.push(fullPath.replace(WORK_DIR, ''))
 
             }
         })
@@ -64,7 +110,7 @@ app.get("/list-files",  (req, res) => {
     }
 
     listFiles(WORK_DIR);
-    
+
     res.status(200).json({
         message: "files fetched successfully",
         files
@@ -113,4 +159,79 @@ app.get("/read-files", async (req, res) => {
     })
 
 })
-export default app
+
+/*
+@route: POST /write-file
+@description: Write files
+@access: Private
+*/
+app.post("/write-files", (req, res) => {
+    const files = req.body.files
+    if (!files || !Array.isArray(files)) {
+        return res.status(400).json({
+            message: "files required in array format"
+        })
+    }
+    const updatedFiles = files.map(({ file, content }) => {
+        const filePath = path.join(WORK_DIR, file)
+        const fileDir = path.dirname(filePath)
+        try {
+            fs.mkdirSync(fileDir,
+                {
+                    recursive: true
+                }
+            )
+            fs.writeFileSync(filePath, content)
+            return {
+                [filePath]: "file created successfully"
+            }
+        } catch (err) {
+            return {
+                [filePath]: "error in creating file"
+            }
+        }
+    })
+    res.status(200).json({
+        message: "files updated successfully",
+        files: updatedFiles
+    })
+})
+
+/*
+@route: PATCH /update-file
+@description: update file content
+@access: Private
+*/
+app.patch("/update-files", (req, res) => {
+    const files = req.body.files
+
+    if (!files || !Array.isArray(files)) {
+        return res.status(400).json({
+            message: "files required in array format"
+        })
+    }
+    const updatedFiles = files.map(({ file, content }) => {
+        const filePath = path.join(WORK_DIR, file)
+        if (!fs.existsSync(filePath)) {
+            return {
+                [filePath]: "file not found"
+            }
+        }
+        try {
+            fs.writeFileSync(filePath, content)
+            return {
+                [filePath]: "file updated successfully"
+            }
+        } catch (err) {
+            return {
+                [filePath]: "error in updating file"
+            }
+        }
+    })
+    res.status(200).json({
+        message: "files updated successfully",
+        files: updatedFiles
+    })
+
+})
+export default server

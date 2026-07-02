@@ -1,0 +1,223 @@
+/* =============================================
+   ReactForge IDE - Global Styles
+   ============================================= */
+
+/* Material Symbols */
+.material-symbols-outlined {
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  display: inline-block;
+  line-height: 1;
+  text-transform: none;
+  letter-spacing: normal;
+  word-wrap: normal;
+  white-space: nowrap;
+  direction: ltr;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+/* ---- CSS Variables / Design Tokens ---- */
+:root {
+  /* Colors */
+  --color-primary: #ffffff;
+  --color-on-primary: #003822;
+  --color-primary-container: #4fffb0;
+  --color-on-primary-container: #007349;
+  --color-primary-fixed: #1de296;
+
+  --color-secondary: #b1c5ff;
+  --color-secondary-container: #0050bf;
+  --color-on-secondary-container: #bbccff;
+
+  --color-surface: #0d1510;
+  --color-surface-dim: #0a110d;
+  --color-surface-lowest: #08100b;
+  --color-surface-low: #151d18;
+  --color-surface-container: #19211c;
+  --color-surface-high: #232c26;
+  --color-surface-highest: #2e3731;
+
+  --color-on-surface: #dce5dc;
+  --color-on-surface-variant: #bacbbe;
+  --color-outline-variant: #3b4a40;
+
+  --color-background: #0d1510;
+  --color-error: #ffb4ab;
+  --color-tertiary: #ffffff;
+  --color-tertiary-fixed: #ffe173;
+
+  /* Typography */
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-display: 'Space Grotesk', sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+}
+
+/* ---- Reset & Base ---- */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body, #root {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  background-color: var(--color-background);
+  color: var(--color-on-surface);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background-color: rgba(29, 226, 150, 0.25);
+}
+
+/* ---- Custom Scrollbars ---- */
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+::-webkit-scrollbar-track {
+  background: var(--color-surface-lowest);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-outline-variant);
+  border-radius: 2px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-primary-fixed);
+}
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* ---- Editor Line Numbers ---- */
+.editor-container {
+  counter-reset: line;
+}
+.code-line {
+  display: block;
+  min-height: 1.6em;
+  padding: 0 0.5rem;
+  white-space: pre;
+}
+.code-line::before {
+  counter-increment: line;
+  content: counter(line);
+  display: inline-block;
+  width: 2.5rem;
+  margin-right: 1rem;
+  text-align: right;
+  color: var(--color-outline-variant);
+  font-family: var(--font-mono);
+  user-select: none;
+}
+
+/* ---- Terminal Cursor ---- */
+@keyframes cursor-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+.terminal-cursor {
+  display: inline-block;
+  width: 8px;
+  height: 14px;
+  background: var(--color-primary-fixed);
+  animation: cursor-blink 1s infinite;
+  vertical-align: middle;
+}
+
+/* ---- Glow animations ---- */
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 0 4px rgba(29, 226, 150, 0.4); }
+  50% { box-shadow: 0 0 12px rgba(29, 226, 150, 0.8); }
+}
+.glow-dot {
+  animation: pulse-glow 2s infinite;
+}
+
+@keyframes spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.spin-slow {
+  animation: spin-slow 3s linear infinite;
+}
+
+@keyframes fade-in-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.fade-in-up {
+  animation: fade-in-up 0.4s ease forwards;
+}
+
+/* ---- Utility Classes ---- */
+.font-mono { font-family: var(--font-mono); }
+.font-display { font-family: var(--font-display); }
+.text-primary-fixed { color: var(--color-primary-fixed); }
+.text-secondary { color: var(--color-secondary); }
+.text-tertiary-fixed { color: var(--color-tertiary-fixed); }
+.text-on-surface { color: var(--color-on-surface); }
+.text-on-surface-variant { color: var(--color-on-surface-variant); }
+.text-error { color: var(--color-error); }
+
+.bg-surface { background-color: var(--color-surface); }
+.bg-surface-low { background-color: var(--color-surface-low); }
+.bg-surface-container { background-color: var(--color-surface-container); }
+.bg-surface-high { background-color: var(--color-surface-high); }
+.bg-surface-highest { background-color: var(--color-surface-highest); }
+.bg-surface-lowest { background-color: var(--color-surface-lowest); }
+.bg-background { background-color: var(--color-background); }
+
+.border-outline { border-color: var(--color-outline-variant); }
+
+/* ---- XTerm override for our theme ---- */
+.xterm-container {
+  width: 100%;
+  height: 100%;
+}
+.xterm-container .xterm {
+  padding: 8px;
+}
+.xterm-viewport::-webkit-scrollbar {
+  width: 4px;
+}
+.xterm-viewport::-webkit-scrollbar-track {
+  background: var(--color-surface-lowest);
+}
+.xterm-viewport::-webkit-scrollbar-thumb {
+  background: var(--color-outline-variant);
+}
+
+/* ---- Button base ---- */
+button {
+  cursor: pointer;
+  border: none;
+  background: none;
+  font-family: inherit;
+  color: inherit;
+}
+button:focus-visible {
+  outline: 2px solid var(--color-primary-fixed);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ---- Input base ---- */
+input, textarea {
+  font-family: inherit;
+}
+textarea:focus, input:focus {
+  outline: none;
+}
+
+/* ---- Transition defaults ---- */
+a, button {
+  transition: color 0.15s, background-color 0.15s, opacity 0.15s;
+}
