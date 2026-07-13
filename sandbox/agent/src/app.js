@@ -62,8 +62,12 @@ ptyProcess.onData((data) => {
 });
 
 io.on('connection',(socket)=>{
-    console.log(`user connected:  ${socket.id}`)
-
+    console.log(`user connected:  ${socket.id}, below is all the data about connection`)
+      console.log({
+        id: socket.id,
+        address: socket.handshake.address,
+        host: socket.handshake.headers.host
+    });
     socket.on("terminal-input",(data)=>{
         ptyProcess.write(data)
     })

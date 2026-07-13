@@ -4,7 +4,7 @@ import './index.css';
 
 // ── Redux ──────────────────────────────────────────────────────────────────
 import { initSandboxThunk, selectSandboxId, selectAgentUrl, selectPreviewUrl, selectSandboxLoading, selectSandboxError } from './store/sandboxSlice';
-import { fetchFileListThunk, openFileThunk, saveFileThunk, closeTab, updateContent, selectTree, selectOpenTabs, selectActiveFile, selectCurrentFileContent, selectLoadingFile, selectSaving, selectTreeLoading, selectFiles } from './store/fileTreeSlice';
+import { fetchFileListThunk, openFileThunk, saveFileThunk, closeTab, updateContent, updateContentThunk, selectTree, selectOpenTabs, selectActiveFile, selectCurrentFileContent, selectLoadingFile, selectSaving, selectTreeLoading, selectFiles } from './store/fileTreeSlice';
 import { selectMobilePanelActive, selectEditorSplitRatio, setMobilePanelActive } from './store/uiSlice';
 
 // ── Components ─────────────────────────────────────────────────────────────
@@ -562,8 +562,42 @@ export default function App() {
   const handleInitSandbox = () => dispatch(initSandboxThunk());
   const handleOpenFile = (filePath) => dispatch(openFileThunk({ agentUrl, filePath }));
   const handleCloseTab = (filePath) => dispatch(closeTab(filePath));
-  const handleSave = () => dispatch(saveFileThunk({ agentUrl, filePath: activeFile }));
   const handleFilesUpdated = () => dispatch(fetchFileListThunk(agentUrl));
+
+  // ── Debounced auto-save via updateContentThunk ──
+  // Sync `updateContent` runs on every keystroke (local state only).
+  // `updateContentThunk` is debounced 1.5s to batch API writes.
+  const autoSaveTimer = useRef(null);
+  const handleEditorContentChange = useCallback((filePath, content) => {
+    // 1. Update local Redux state immediately (no API call)
+    dispatch(updateContent({ filePath, content }));
+
+    // 2. Debounce the sandbox write by 0.5 s
+    if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
+    autoSaveTimer.current = setTimeout(async () => {
+      const result = await dispatch(updateContentThunk({ agentUrl, filePath, content }));
+      // 3. If write succeeded, refresh the preview after a short delay
+      //    to give the dev server time to pick up the change.
+      if (updateContentThunk.fulfilled.match(result)) {
+        setTimeout(() => window.dispatchEvent(new Event('refresh-preview')), 100);
+      }
+    }, 500);
+  }, [dispatch, agentUrl]);
+
+  // Clear pending auto-save timer on unmount
+  useEffect(() => {
+    return () => {
+      if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
+    };
+  }, []);
+
+  // ── Manual save — also refresh preview ──
+  const handleSave = useCallback(async () => {
+    const result = await dispatch(saveFileThunk({ agentUrl, filePath: activeFile }));
+    if (saveFileThunk.fulfilled.match(result)) {
+      setTimeout(() => window.dispatchEvent(new Event('refresh-preview')), 500);
+    }
+  }, [dispatch, agentUrl, activeFile]);
 
   // ── Screens ──
   if (!sandboxId && !loading && !error) {
@@ -583,9 +617,7 @@ export default function App() {
       content={currentContent}
       loadingFile={loadingFile}
       saving={saving}
-      onContentChange={(filePath, content) =>
-        dispatch(updateContent({ filePath, content }))
-      }
+      onContentChange={handleEditorContentChange}
       onSave={handleSave}
     />
   );

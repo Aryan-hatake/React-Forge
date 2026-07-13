@@ -89,6 +89,26 @@ export const saveFileThunk = createAsyncThunk(
 );
 
 /**
+ * Persist in-editor content changes to the sandbox immediately.
+ * Use this for explicit "sync" actions (e.g. auto-save on blur).
+ * For keystroke-level updates use the synchronous `updateContent` reducer.
+ */
+export const updateContentThunk = createAsyncThunk(
+  'fileTree/updateContent',
+  async ({ agentUrl, filePath, content }, { dispatch, rejectWithValue }) => {
+    // Update local state immediately so the editor stays in sync
+    dispatch(updateContent({ filePath, content }));
+    try {
+      const cleanPath = filePath.replace(/^\//, '');
+      await updateFiles(agentUrl, [{ file: cleanPath, content }]);
+      return filePath;
+    } catch (err) {
+      return rejectWithValue(err.message);
+    }
+  }
+);
+
+/**
  * Create a new file in the sandbox, refresh tree, then open it.
  */
 export const createFileThunk = createAsyncThunk(
@@ -118,6 +138,8 @@ const fileTreeSlice = createSlice({
     loadingFile: false,
     saving: false,
     treeLoading: false,
+    creating: false,
+    createError: null,
   },
   reducers: {
     /**
@@ -195,6 +217,31 @@ const fileTreeSlice = createSlice({
     builder.addCase(saveFileThunk.rejected, (state) => {
       state.saving = false;
     });
+
+    // ── updateContentThunk ──
+    builder.addCase(updateContentThunk.pending, (state) => {
+      state.saving = true;
+    });
+    builder.addCase(updateContentThunk.fulfilled, (state) => {
+      state.saving = false;
+    });
+    builder.addCase(updateContentThunk.rejected, (state) => {
+      state.saving = false;
+    });
+
+    // ── createFile ──
+    builder.addCase(createFileThunk.pending, (state) => {
+      state.creating = true;
+      state.createError = null;
+    });
+    builder.addCase(createFileThunk.fulfilled, (state) => {
+      state.creating = false;
+      state.createError = null;
+    });
+    builder.addCase(createFileThunk.rejected, (state, action) => {
+      state.creating = false;
+      state.createError = action.payload ?? 'Failed to create file';
+    });
   },
 });
 
@@ -214,5 +261,7 @@ export const selectCurrentFileContent = (state) =>
 export const selectLoadingFile = (state) => state.fileTree.loadingFile;
 export const selectSaving = (state) => state.fileTree.saving;
 export const selectTreeLoading = (state) => state.fileTree.treeLoading;
+export const selectCreating = (state) => state.fileTree.creating;
+export const selectCreateError = (state) => state.fileTree.createError;
 
 export default fileTreeSlice.reducer;

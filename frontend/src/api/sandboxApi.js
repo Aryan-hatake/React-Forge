@@ -104,7 +104,7 @@ export async function readFiles(agentUrl, files) {
  * @param {{ file: string, content: string }[]} files
  */
 export async function updateFiles(agentUrl, files) {
-  const res = await fetch(`/${agentUrl}/update-files`, {
+  const res = await fetch(`http://${agentUrl}/update-files`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ files }),
@@ -119,7 +119,7 @@ export async function updateFiles(agentUrl, files) {
  * @param {{ file: string, content: string }[]} files
  */
 export async function writeFiles(agentUrl, files) {
-  const res = await fetch(`/${agentUrl}/write-files`, {
+  const res = await fetch(`http://${agentUrl}/write-files`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ files }),

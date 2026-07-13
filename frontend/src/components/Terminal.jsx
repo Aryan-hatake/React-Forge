@@ -12,15 +12,18 @@ export default function Terminal({ agentUrl }) {
   const xtermRef = useRef(null);
   const fitAddonRef = useRef(null);
 
+
+
   // ── Redux UI state ──
   const activeTab = useSelector(selectTerminalActiveTab);
 
   const { sendInput } = useTerminal(agentUrl, xtermRef);
 
+
+
   useEffect(() => {
     if (!terminalElRef.current) return;
     if (xtermRef.current) return; // Already initialized
-
     const xterm = new XTerm({
       theme: {
         background: '#08100b',

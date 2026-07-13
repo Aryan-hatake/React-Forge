@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { selectSidebarActivePanel, setSidebarActivePanel } from '../store/uiSlice';
+import { createFileThunk, selectCreating, selectCreateError, selectActiveFile } from '../store/fileTreeSlice';
+import { selectAgentUrl } from '../store/sandboxSlice';
 
 const FILE_ICONS = {
   jsx: { icon: 'javascript', color: '#61DAFB' },
@@ -149,6 +151,50 @@ function TreeNode({ node, depth, activeFile, onFileOpen }) {
 export default function Sidebar({ tree, activeFile, onFileOpen, treeLoading }) {
   const dispatch = useDispatch();
   const activePanel = useSelector(selectSidebarActivePanel);
+  const agentUrl = useSelector(selectAgentUrl);
+  const creating = useSelector(selectCreating);
+  const createError = useSelector(selectCreateError);
+
+  // ── New File input state ──
+  const [showNewFileInput, setShowNewFileInput] = useState(false);
+  const [newFileName, setNewFileName] = useState('');
+  const [inputError, setInputError] = useState('');
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    if (showNewFileInput && inputRef.current) {
+      inputRef.current.focus();
+    }
+  }, [showNewFileInput]);
+
+  const handleNewFileSubmit = async () => {
+    const trimmed = newFileName.trim();
+    if (!trimmed) {
+      setShowNewFileInput(false);
+      setNewFileName('');
+      setInputError('');
+      return;
+    }
+    // Build an absolute-style path for the sandbox
+    const filePath = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+    setInputError('');
+    const result = await dispatch(createFileThunk({ agentUrl, filePath, content: '' }));
+    if (createFileThunk.fulfilled.match(result)) {
+      setShowNewFileInput(false);
+      setNewFileName('');
+    } else {
+      setInputError(result.payload || 'Failed to create file');
+    }
+  };
+
+  const handleInputKeyDown = (e) => {
+    if (e.key === 'Enter') handleNewFileSubmit();
+    if (e.key === 'Escape') {
+      setShowNewFileInput(false);
+      setNewFileName('');
+      setInputError('');
+    }
+  };
 
   const iconBtns = [
     { id: 'files', icon: 'description', label: 'Explorer' },
@@ -241,10 +287,104 @@ export default function Sidebar({ tree, activeFile, onFileOpen, treeLoading }) {
               letterSpacing: '1.5px',
               textTransform: 'uppercase',
             }}>EXPLORADOR</span>
-            <span className="material-symbols-outlined" style={{ fontSize: '14px', color: 'var(--color-on-surface-variant)' }}>
-              more_horiz
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+              {/* New File button */}
+              <button
+                id="sidebar-new-file-btn"
+                title="New File"
+                onClick={() => { setShowNewFileInput(v => !v); setNewFileName(''); setInputError(''); }}
+                style={{
+                  width: '22px',
+                  height: '22px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderRadius: '4px',
+                  color: showNewFileInput
+                    ? 'var(--color-primary-fixed)'
+                    : 'var(--color-on-surface-variant)',
+                  backgroundColor: showNewFileInput
+                    ? 'rgba(29,226,150,0.12)'
+                    : 'transparent',
+                  transition: 'color 0.15s, background 0.15s',
+                }}
+                onMouseEnter={e => { if (!showNewFileInput) e.currentTarget.style.color = 'var(--color-on-surface)'; }}
+                onMouseLeave={e => { if (!showNewFileInput) e.currentTarget.style.color = 'var(--color-on-surface-variant)'; }}
+              >
+                <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>note_add</span>
+              </button>
+              <span className="material-symbols-outlined" style={{ fontSize: '14px', color: 'var(--color-on-surface-variant)' }}>
+                more_horiz
+              </span>
+            </div>
           </div>
+
+          {/* New File inline input */}
+          {showNewFileInput && (
+            <div style={{
+              padding: '6px 8px',
+              borderBottom: '1px solid var(--color-outline-variant)',
+              backgroundColor: 'var(--color-surface-container)',
+              flexShrink: 0,
+            }}>
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                backgroundColor: 'rgba(255,255,255,0.04)',
+                borderRadius: '6px',
+                border: `1px solid ${inputError ? 'var(--color-error)' : 'rgba(29,226,150,0.35)'}`,
+                padding: '4px 8px',
+              }}>
+                <span className="material-symbols-outlined" style={{ fontSize: '13px', color: 'var(--color-primary-fixed)', flexShrink: 0 }}>description</span>
+                <input
+                  ref={inputRef}
+                  id="sidebar-new-file-input"
+                  value={newFileName}
+                  onChange={e => { setNewFileName(e.target.value); setInputError(''); }}
+                  onKeyDown={handleInputKeyDown}
+                  onBlur={handleNewFileSubmit}
+                  placeholder="filename.jsx"
+                  style={{
+                    flex: 1,
+                    background: 'none',
+                    border: 'none',
+                    outline: 'none',
+                    color: 'var(--color-on-surface)',
+                    fontSize: '12px',
+                    fontFamily: 'var(--font-mono)',
+                  }}
+                />
+                {creating && (
+                  <div style={{
+                    width: '12px',
+                    height: '12px',
+                    borderRadius: '50%',
+                    border: '2px solid transparent',
+                    borderTopColor: 'var(--color-primary-fixed)',
+                    animation: 'spin-slow 0.8s linear infinite',
+                    flexShrink: 0,
+                  }} />
+                )}
+              </div>
+              {inputError && (
+                <p style={{
+                  fontSize: '10px',
+                  color: 'var(--color-error)',
+                  marginTop: '4px',
+                  paddingLeft: '2px',
+                }}
+                >{inputError}</p>
+              )}
+              <p style={{
+                fontSize: '10px',
+                color: 'var(--color-on-surface-variant)',
+                opacity: 0.5,
+                marginTop: '4px',
+                paddingLeft: '2px',
+              }}>Press Enter to confirm • Esc to cancel</p>
+            </div>
+          )}
 
           {/* File Tree */}
           <div style={{

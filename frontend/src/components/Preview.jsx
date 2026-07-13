@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 export default function Preview({ previewUrl }) {
   const [mobileView, setMobileView] = useState(false);
@@ -11,6 +11,12 @@ export default function Preview({ previewUrl }) {
       iframeRef.current.src = iframeRef.current.src;
     }
   };
+
+  // Listen for the global refresh-preview event (fired after file writes)
+  useEffect(() => {
+    window.addEventListener('refresh-preview', refresh);
+    return () => window.removeEventListener('refresh-preview', refresh);
+  }, []);
 
   const isPodActive = useSelector((state) => state.sandbox.podIsActive);
 
