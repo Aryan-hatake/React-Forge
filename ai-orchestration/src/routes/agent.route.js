@@ -21,49 +21,60 @@ aiRouter.get("/ready", (req, res) => {
     })
 })
 aiRouter.post("/invoke", async (req, res) => {
-    try{
 
-    
-    const { messages, projectId } = req.body;
+    try {
 
-    if (!messages) {
-        return res.status(400).json({
-            message: "messages is required"
-        })
+
+        const { messages, projectId } = req.body;
+
+        if (!messages) {
+            return res.status(400).json({
+                message: "messages is required"
+            })
+        }
+        if (!projectId) {
+            return res.status(400).json({
+                message: "projectId is required"
+            })
+        }
+
+
+        res.writeHead(200, {
+            'Content-Type': 'text/event-stream',
+            'Cache-Control': 'no-cache',
+            'Connection': 'keep-alive'
+        });
+
+        res.flushHeaders();
+        console.log("ai-agent api hit")
+        const result = await agent.stream({ messages: [{ role: "user", content: messages }] }, {
+            context: {
+                projectId
+            },
+            streamMode: "custom"
+        });
+           
+
+        for await (const chunk of result) {
+      
+            console.log(chunk)
+            res.write(`data: ${(chunk)}\n\n`);
+        }
+
+
     }
-    if (!projectId) {
-        return res.status(400).json({
-            message: "projectId is required"
-        })
+    catch (err) {
+        console.log("error in agent route", err)
+        res.write(`data: ${JSON.stringify({ final_response: "Error", error: err.message })}\n\n`);
     }
+    finally {
 
-
-    res.writeHead(200, {
-        'Content-Type': 'text/event-stream',
-        'Cache-Control': 'no-cache',
-        'Connection': 'keep-alive'
-    });
-
-      res.flushHeaders();
-    console.log("ai-agent api hit")
-    const result = await agent.stream({ messages: [{ role: "user", content: messages }] }, {
-        context: {
-            projectId
-        },
-        streamMode: "custom"
-    });
-
-    for await (const chunk of result) {
-        console.log(chunk)
-       res.write(`data: ${(chunk)}\n\n`);
+     
+            res.write(`event: done\ndata: {}\n\n`);
+            res.end();
+        
+       
     }
-
-    
-}
-catch(err){
-    console.log("error in agent route", err)
-    res.write(`data: ${JSON.stringify({ final_response:"Error", error: err.message })}\n\n`);
-}
 
 })
 

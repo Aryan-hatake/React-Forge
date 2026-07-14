@@ -198,8 +198,7 @@ export default function Sidebar({ tree, activeFile, onFileOpen, treeLoading }) {
 
   const iconBtns = [
     { id: 'files', icon: 'description', label: 'Explorer' },
-    { id: 'search', icon: 'search', label: 'Search' },
-    { id: 'git', icon: 'account_tree', label: 'Source Control' },
+
   ];
 
   return (
