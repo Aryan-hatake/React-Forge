@@ -44,7 +44,13 @@ build:
      sync:
        infer:
          - "src/**"
-
+   - image: auth
+     context: auth
+     docker:
+       dockerfile: dockerfile
+     sync:
+        infer:
+          - "src/**"
 manifests:
   rawYaml:
     - ./k8s/sandbox-deploy.yml
@@ -55,6 +61,8 @@ manifests:
     - ./k8s/ai-service.yml
     - ./k8s/ingress.yml
     - ./k8s/rbac.yml
+    - ./k8s/auth-deploy.yml
+    - ./k8s/auth-service.yml
 
 
 portForward:
