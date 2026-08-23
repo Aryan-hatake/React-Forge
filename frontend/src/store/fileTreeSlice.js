@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import { listFiles, readFiles, updateFiles, writeFiles } from '../api/sandboxApi';
+import { listFiles, readFiles, updateFiles, writeFiles, deleteFiles } from '../api/sandboxApi';
 import { setPodIsActive } from './sandboxSlice';
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -95,18 +95,21 @@ export const saveFileThunk = createAsyncThunk(
  */
 export const updateContentThunk = createAsyncThunk(
   'fileTree/updateContent',
-  async ({ agentUrl, filePath, content }, { dispatch, rejectWithValue }) => {
-    // Update local state immediately so the editor stays in sync
-    dispatch(updateContent({ filePath, content }));
+  async ({ agentUrl, filePath }, { getState, rejectWithValue }) => {
+    // Read the LATEST content from state at the moment this debounced thunk fires.
+    // App.jsx already dispatched updateContent() on every keystroke, so
+    // state always holds the freshest value — no need to re-dispatch here.
+    const latestContent = getState().fileTree.fileContents[filePath] ?? '';
     try {
       const cleanPath = filePath.replace(/^\//, '');
-      await updateFiles(agentUrl, [{ file: cleanPath, content }]);
+      await updateFiles(agentUrl, [{ file: cleanPath, content: latestContent }]);
       return filePath;
     } catch (err) {
       return rejectWithValue(err.message);
     }
   }
 );
+
 
 /**
  * Create a new file in the sandbox, refresh tree, then open it.
@@ -118,6 +121,23 @@ export const createFileThunk = createAsyncThunk(
       await writeFiles(agentUrl, [{ file: filePath, content }]);
       await dispatch(fetchFileListThunk(agentUrl));
       await dispatch(openFileThunk({ agentUrl, filePath }));
+      return filePath;
+    } catch (err) {
+      return rejectWithValue(err.message);
+    }
+  }
+);
+
+/**
+ * Delete a file from the sandbox and refresh the tree.
+ */
+export const deleteFileThunk = createAsyncThunk(
+  'fileTree/deleteFile',
+  async ({ agentUrl, filePath }, { dispatch, rejectWithValue }) => {
+    try {
+      const cleanPath = filePath.replace(/^\//, '');
+      await deleteFiles(agentUrl, [{ file: cleanPath }]);
+      await dispatch(fetchFileListThunk(agentUrl));
       return filePath;
     } catch (err) {
       return rejectWithValue(err.message);
@@ -140,6 +160,8 @@ const fileTreeSlice = createSlice({
     treeLoading: false,
     creating: false,
     createError: null,
+    deleting: false,
+    deleteError: null,
   },
   reducers: {
     /**
@@ -166,6 +188,19 @@ const fileTreeSlice = createSlice({
      */
     setActiveFile(state, action) {
       state.activeFile = action.payload;
+    },
+
+    /**
+     * Flush stored files, tree, tabs, and contents when switching projects.
+     */
+    clearFileTree(state) {
+      state.files = [];
+      state.tree = { name: '/', children: {}, isDir: true };
+      state.openTabs = [];
+      state.activeFile = null;
+      state.fileContents = {};
+      state.loadingFile = false;
+      state.treeLoading = true;
     },
   },
   extraReducers: (builder) => {
@@ -242,10 +277,33 @@ const fileTreeSlice = createSlice({
       state.creating = false;
       state.createError = action.payload ?? 'Failed to create file';
     });
+
+    // ── deleteFile ──
+    builder.addCase(deleteFileThunk.pending, (state) => {
+      state.deleting = true;
+      state.deleteError = null;
+    });
+    builder.addCase(deleteFileThunk.fulfilled, (state, action) => {
+      state.deleting = false;
+      state.deleteError = null;
+      const filePath = action.payload;
+      // Close tab if it was open
+      state.openTabs = state.openTabs.filter((t) => t !== filePath);
+      if (state.activeFile === filePath) {
+        state.activeFile = state.openTabs[state.openTabs.length - 1] || null;
+      }
+      // Remove cached content
+      delete state.fileContents[filePath];
+    });
+    builder.addCase(deleteFileThunk.rejected, (state, action) => {
+      state.deleting = false;
+      state.deleteError = action.payload ?? 'Failed to delete file';
+    });
   },
 });
 
-export const { updateContent, closeTab, setActiveFile } = fileTreeSlice.actions;
+export const { updateContent, closeTab, setActiveFile, clearFileTree } = fileTreeSlice.actions;
+
 
 // ── Selectors ──────────────────────────────────────────────────────────────
 export const selectFileTree = (state) => state.fileTree;
@@ -263,5 +321,7 @@ export const selectSaving = (state) => state.fileTree.saving;
 export const selectTreeLoading = (state) => state.fileTree.treeLoading;
 export const selectCreating = (state) => state.fileTree.creating;
 export const selectCreateError = (state) => state.fileTree.createError;
+export const selectDeleting = (state) => state.fileTree.deleting;
+export const selectDeleteError = (state) => state.fileTree.deleteError;
 
 export default fileTreeSlice.reducer;

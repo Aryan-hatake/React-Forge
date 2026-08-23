@@ -26,6 +26,12 @@ export  async function createService(sandboxId) {
                     port: 3000,
                     targetPort: 3000,
                     protocol: "TCP"
+                },
+                 {
+                    name: "sync-http",
+                    port: 8080,
+                    targetPort: 8080,
+                    protocol: "TCP"
                 }
             ],
             type: "ClusterIP"
@@ -39,4 +45,10 @@ export  async function createService(sandboxId) {
 
     return response.body;
 
+}
+export async function deleteService(sandboxId){
+    await k8sApi.deleteNamespacedService({
+        name: `sandbox-service-${sandboxId}`,
+        namespace: "default"
+    })
 }

@@ -4,36 +4,99 @@ import axios from 'axios'
 // ReactForge – Sandbox API Layer
 // =============================================
 
-const BASE_URL = '/api';
+const BASE_URL = 'https://api.react-forge.me/api';
 const sandboxApi = axios.create()
 
+
+// --- Auth ---
+
+/**
+ * Get the currently authenticated user (validates JWT cookie).
+ * Returns null if not logged in (401).
+ */
+export async function getAuthUser() {
+  try {
+    const res = await fetch(`${BASE_URL}/auth/me`, { credentials: 'include' });
+    if (!res.ok) return null;
+    return res.json(); // { userId, email, name, ... }
+  } catch {
+    return null;
+  }
+}
+
+// --- Projects ---
+
+/**
+ * Fetch all projects for the logged-in user
+ * @returns {{ projects: Array }}
+ */
+export async function getProjects() {
+  const res = await fetch(`${BASE_URL}/sandbox/getProjects`, {
+    credentials: 'include',
+  });
+  if (!res.ok) throw new Error(`Failed to fetch projects: ${res.statusText}`);
+  return res.json(); // { message, projects: [...] }
+}
 
 // --- Sandbox ---
 
 /**
- * Start a new sandbox container
+ * Start a sandbox.
+ * - New project:      pass projectTitle, leave projectId as null
+ * - Existing project: pass both projectTitle and projectId
+ *
+ * @param {string}      projectTitle
+ * @param {string|null} projectId    null → create new project first
  * @returns {{ sandboxId, agentUrl, previewUrl }}
  */
-export async function startSandbox() {
-  const res = await fetch(`${BASE_URL}/sandbox/start`, {
+export async function startSandbox(projectTitle, projectId = null) {
+  const params = new URLSearchParams({ projectTitle });
+  if (projectId) params.append('projectId', projectId);
+
+  const res = await fetch(`${BASE_URL}/sandbox/start?${params.toString()}`, {
     method: 'POST',
+    credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
   });
   if (!res.ok) throw new Error(`Failed to start sandbox: ${res.statusText}`);
   return res.json();
 }
 
+/**
+ * Verify a sandbox URL on page reload.
+ * Calls GET /api/:userId/:projectTitle/:sandboxId on the main server.
+ * Returns { createNewSandBox: bool, agentUrl?, previewUrl?, project? }
+ *
+ * @param {string} userId
+ * @param {string} projectTitle  — raw (not slugified), as stored in the URL param
+ * @param {string} sandboxId
+ */
+export async function verifySandboxUrl(userId, projectTitle, sandboxId) {
+  const res = await fetch(
+    `${BASE_URL}/sandbox/${encodeURIComponent(userId)}/${encodeURIComponent(projectTitle)}/${encodeURIComponent(sandboxId)}`,
+    { credentials: 'include' }
+  );
+  // 401 / 404 → treat as "must create new sandbox"
+  if (res.status === 401 || res.status === 404) {
+    return { createNewSandBox: true };
+  }
+  if (!res.ok) throw new Error(`Sandbox verify failed: ${res.statusText}`);
+  return res.json(); // { createNewSandBox, agentUrl?, previewUrl?, project? }
+}
+
+
+
 // --- File Operations ---
 
 /**
  * List all files in the sandbox container
- * @param {string} agentUrl - e.g. "abc123.agent.localhost"
+ * @param {string} agentUrl - e.g. "abc123.agent.react-forge.me"
  */
 export async function listFiles(agentUrl) {
 
 
 
-  const res = await sandboxApi.get(`http://${agentUrl}/list-files`);
+  const res = await sandboxApi.get(`https://${agentUrl}/list-files`);
 
 
 
@@ -93,7 +156,7 @@ sandboxApi.interceptors.response.use(
  */
 export async function readFiles(agentUrl, files) {
   const query = files.map(f => encodeURIComponent(f)).join(',');
-  const res = await fetch(`http://${agentUrl}/read-files?files=${query}`);
+  const res = await fetch(`https://${agentUrl}/read-files?files=${query}`);
   if (!res.ok) throw new Error(`Failed to read files: ${res.statusText}`);
   return res.json();
 }
@@ -104,7 +167,7 @@ export async function readFiles(agentUrl, files) {
  * @param {{ file: string, content: string }[]} files
  */
 export async function updateFiles(agentUrl, files) {
-  const res = await fetch(`http://${agentUrl}/update-files`, {
+  const res = await fetch(`https://${agentUrl}/update-files`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ files }),
@@ -119,12 +182,27 @@ export async function updateFiles(agentUrl, files) {
  * @param {{ file: string, content: string }[]} files
  */
 export async function writeFiles(agentUrl, files) {
-  const res = await fetch(`http://${agentUrl}/write-files`, {
+  const res = await fetch(`https://${agentUrl}/write-files`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ files }),
   });
   if (!res.ok) throw new Error(`Failed to write files: ${res.statusText}`);
+  return res.json();
+}
+
+/**
+ * Delete files from sandbox
+ * @param {string} agentUrl
+ * @param {{ file: string }[]} files - array of objects with file paths to delete
+ */
+export async function deleteFiles(agentUrl, files) {
+  const res = await fetch(`https://${agentUrl}/delete-files`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ files }),
+  });
+  if (!res.ok) throw new Error(`Failed to delete files: ${res.statusText}`);
   return res.json();
 }
 

@@ -30,6 +30,13 @@ build:
      sync:
        infer:
          - "src/**"
+   - image: sync-agent
+     context: sandbox/sync-agent
+     docker:
+       dockerfile: dockerfile
+     sync:
+       infer:
+         - "src/**"
    - image: ai-agent
      context: ai-orchestration
      docker:
@@ -51,6 +58,13 @@ build:
      sync:
         infer:
           - "src/**"
+   - image: notification
+     context: notification
+     docker:
+       dockerfile: dockerfile
+     sync:
+        infer:
+          - "src/**"
 manifests:
   rawYaml:
     - ./k8s/sandbox-deploy.yml
@@ -63,6 +77,9 @@ manifests:
     - ./k8s/rbac.yml
     - ./k8s/auth-deploy.yml
     - ./k8s/auth-service.yml
+    - ./k8s/notification-deploy.yml
+    - ./k8s/notification-service.yml
+
 
 
 portForward:

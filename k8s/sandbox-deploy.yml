@@ -1,11 +1,13 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name:  sandbox-deploy
+  name: sandbox-deploy
   labels:
-    name:  sandbox
+    name: sandbox
 spec:
-  replicas: 2
+  replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: sandbox
@@ -16,29 +18,44 @@ spec:
     spec:
       serviceAccountName: sandbox-sa
       containers:
-      - image:  sandbox
-        imagePullPolicy: IfNotPresent
-        name:  sandbox-cont
-        resources:
-          limits:
-            cpu: "500m"
-            memory: "200Mi"
-          requests:
-            cpu: "250m"
-            memory: "128M"
-        livenessProbe:
-          httpGet:
-            path: /api/sandbox/health
-            port: 3000
-          initialDelaySeconds: 90
-          timeoutSeconds: 10
-        readinessProbe:
-          httpGet:
-            path: /api/sandbox/ready
-            port: 3000
-          initialDelaySeconds: 30
-          timeoutSeconds: 10      
-        ports:
-        - containerPort:  3000
-          name:  sandbox-port
-
+        - image: 041517177400.dkr.ecr.ap-southeast-1.amazonaws.com/sandbox
+          imagePullPolicy: IfNotPresent
+          name: sandbox-cont
+          resources:
+            limits:
+              cpu: "200m"
+              memory: "200Mi"
+            requests:
+              cpu: "50m"
+              memory: "100Mi"
+          env:
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: db-secret
+                  key: REDIS_URL
+            - name: MONGODB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: db-secret
+                  key: SANDBOX_DB
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: auth-secret
+                  key: JWT_SECRET
+          livenessProbe:
+            httpGet:
+              path: /api/sandbox/health
+              port: 3000
+            initialDelaySeconds: 90
+            timeoutSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /api/sandbox/ready
+              port: 3000
+            initialDelaySeconds: 30
+            timeoutSeconds: 10
+          ports:
+            - containerPort: 3000
+              name: sandbox-port

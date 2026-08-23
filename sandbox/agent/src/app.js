@@ -20,7 +20,7 @@ const io = new Server(server,{
 
 
 app.use(cors({
-    origin : "*",
+    origin : "https://react-forge.me",
     methods : ["GET", "POST","PATCH","DELETE"]
 }))
 
@@ -237,5 +237,36 @@ app.patch("/update-files", (req, res) => {
         files: updatedFiles
     })
 
+})
+
+app.delete("/delete-files",(req,res)=>{
+    const files = req.body.files
+    if(!files || !Array.isArray(files)){
+        return res.status(400).json({
+            message: "files required in array format"
+        })
+    }
+    const deletedFiles = files.map(({file})=>{
+        const filePath = path.join(WORK_DIR,file)
+        if(!fs.existsSync(filePath)){
+            return {
+                [filePath]:"file not found"
+            }
+        }
+        try {
+            fs.unlinkSync(filePath)
+            return {
+                [filePath]:"file deleted successfully"
+            }
+        } catch (err) {
+            return {
+                [filePath]:"error in deleting file"
+            }
+        }
+    })
+    res.status(200).json({
+        message: "files deleted successfully",
+        files: deletedFiles
+    })
 })
 export default server

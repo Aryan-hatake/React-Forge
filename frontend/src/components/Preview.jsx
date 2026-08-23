@@ -4,7 +4,7 @@ export default function Preview({ previewUrl }) {
   const [mobileView, setMobileView] = useState(false);
   const iframeRef = useRef(null);
 
-  const fullUrl = previewUrl ? `http://${previewUrl}/` : null;
+  const fullUrl = previewUrl ? `https://${previewUrl}/` : null;
 
   const refresh = () => {
     if (iframeRef.current) {

@@ -1,41 +1,50 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name:  router-deploy
+  name: router-deploy
   labels:
-    name:  router
+    name: router
 spec:
+  replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: router
   template:
     metadata:
       labels:
-        app:  router
+        app: router
     spec:
       containers:
-      - image:  router
-        name:  router-cont
-        imagePullPolicy: IfNotPresent
-        resources:
-          limits:
-            cpu: "500m"
-            memory: "900Mi"
-          requests:
-            cpu: "250m"
-            memory: "512Mi"
-        livenessProbe:
-          httpGet:
-            path: /health
-            port: 3000
-          initialDelaySeconds: 90
-          timeoutSeconds: 10
-        readinessProbe:
-          httpGet:
-            path: /ready
-            port: 3000
-          initialDelaySeconds: 30
-          timeoutSeconds: 10 
-        ports:
-        - containerPort:  3000
-          name:  router-port
+        - image: 041517177400.dkr.ecr.ap-southeast-1.amazonaws.com/router
+          name: router-cont
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: db-secret
+                  key: REDIS_URL
+          resources:
+            limits:
+              cpu: "200m"
+              memory: "200Mi"
+            requests:
+              cpu: "50m"
+              memory: "100Mi"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 90
+            timeoutSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 3000
+            initialDelaySeconds: 30
+            timeoutSeconds: 10
+          ports:
+            - containerPort: 3000
+              name: router-port

@@ -1,64 +1,70 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name:  auth-deploy
+  name: auth-deploy
   labels:
-    app:  auth
+    app: auth
 spec:
-  replicas: 2
-  selector: 
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
     matchLabels:
       app: auth
   template:
     metadata:
       labels:
-        app:  auth
+        app: auth
     spec:
       containers:
-      - image: auth
-        name:  auth-cont
-        imagePullPolicy: IfNotPresent
-        env:
-           - name: GOOGLE_CLIENT
-             valueFrom:
-              secretKeyRef:
-                 name: auth-secret
-                 key: GOOGLE_CLIENT
-           - name: GOOGLE_SECRET
-             valueFrom:
-              secretKeyRef:
-                 name: auth-secret
-                 key: GOOGLE_SECRET
-           - name: JWT_SECRET
-             valueFrom:
-              secretKeyRef:
-                 name: auth-secret
-                 key: JWT_SECRET
-           - name: AUTH_DB
-             valueFrom:
-              secretKeyRef:
-                 name: db-secret
-                 key: AUTH_DB
-        resources:
-          limits:
-            cpu: "500m"
-            memory: "1000Mi"
-          requests:
-            cpu: "250m"
-            memory: "512Mi"
-        livenessProbe:
-          httpGet:
-            path: /api/auth/health
-            port: 3000
-          initialDelaySeconds: 90
-          timeoutSeconds: 10
-        readinessProbe:
-          httpGet:
-            path: /api/auth/ready
-            port: 3000
-          initialDelaySeconds: 30
-          timeoutSeconds: 10
-        ports:
-        - containerPort:  3000
-          name:  auth-port
-      
+        - image: 041517177400.dkr.ecr.ap-southeast-1.amazonaws.com/auth
+          name: auth-cont
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: GOOGLE_CLIENT
+              valueFrom:
+                secretKeyRef:
+                  name: auth-secret
+                  key: GOOGLE_CLIENT
+            - name: GOOGLE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: auth-secret
+                  key: GOOGLE_SECRET
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: auth-secret
+                  key: JWT_SECRET
+            - name: AUTH_DB
+              valueFrom:
+                secretKeyRef:
+                  name: db-secret
+                  key: AUTH_DB
+            - name: LAVINMQ_URL
+              valueFrom:
+                secretKeyRef:
+                  name: db-secret
+                  key: LAVINMQ_URL
+          resources:
+            limits:
+              cpu: "200m"
+              memory: "200Mi"
+            requests:
+              cpu: "50m"
+              memory: "100Mi"
+          livenessProbe:
+            httpGet:
+              path: /api/auth/health
+              port: 3000
+            initialDelaySeconds: 90
+            timeoutSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /api/auth/ready
+              port: 3000
+            initialDelaySeconds: 30
+            timeoutSeconds: 10
+          ports:
+            - containerPort: 3000
+              name: auth-port

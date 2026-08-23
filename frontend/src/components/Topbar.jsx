@@ -1,4 +1,6 @@
 import React from 'react';
+import { useSelector } from 'react-redux';
+import { selectAvatar } from '../store/sandboxSlice';
 
 const LANG_ICONS = {
   jsx: 'javascript',
@@ -20,6 +22,8 @@ function getIcon(filename) {
 }
 
 export default function Topbar({ openTabs, activeFile, onTabClick, onTabClose, onRun }) {
+  const avatar = useSelector(selectAvatar);
+  
   return (
     <header style={{
       height: '48px',
@@ -155,21 +159,37 @@ export default function Topbar({ openTabs, activeFile, onTabClick, onTabClose, o
           <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>settings</span>
         </button>
 
-        <div style={{
-          width: '32px',
-          height: '32px',
-          borderRadius: '50%',
-          backgroundColor: 'var(--color-surface-highest)',
-          border: '1px solid var(--color-outline-variant)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          overflow: 'hidden',
-        }}>
-          <span className="material-symbols-outlined" style={{
-            fontSize: '18px',
-            color: 'var(--color-on-surface-variant)',
-          }}>person</span>
+        <div
+          title="Profile"
+          style={{
+            width: '32px',
+            height: '32px',
+            borderRadius: '50%',
+      
+            border: '2px solid var(--color-outline-variant)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            overflow: 'hidden',
+            flexShrink: 0,
+            cursor: 'pointer',
+            transition: 'border-color 0.15s',
+          }}
+          onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--color-primary-fixed)'}
+          onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--color-outline-variant)'}
+        >
+        
+            <img
+              src={avatar}
+              alt="User avatar"
+              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+              onError={e => {
+                // If image fails to load, fall back to the person icon
+                e.currentTarget.style.display = 'none';
+                e.currentTarget.nextSibling.style.display = 'flex';
+              }}
+            />
+       
         </div>
       </div>
     </header>

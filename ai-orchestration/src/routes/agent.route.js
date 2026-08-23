@@ -20,7 +20,7 @@ aiRouter.get("/ready", (req, res) => {
         message: "ai agent is ready"
     })
 })
-aiRouter.post("/invoke", async (req, res) => {
+aiRouter.post("/invoke",async (req, res) => {
 
     try {
 
@@ -32,13 +32,13 @@ aiRouter.post("/invoke", async (req, res) => {
                 message: "messages is required"
             })
         }
+
         if (!projectId) {
             return res.status(400).json({
                 message: "projectId is required"
             })
         }
-
-
+            
         res.writeHead(200, {
             'Content-Type': 'text/event-stream',
             'Cache-Control': 'no-cache',

@@ -1,11 +1,23 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
+import { useNavigate, useParams } from 'react-router-dom';
 import './index.css';
 
+// ── Pages ──────────────────────────────────────────────────────────────────
+import LoginPage from './pages/LoginPage';
+import DashboardPage from './pages/DashboardPage';
+
 // ── Redux ──────────────────────────────────────────────────────────────────
-import { initSandboxThunk, selectSandboxId, selectAgentUrl, selectPreviewUrl, selectSandboxLoading, selectSandboxError } from './store/sandboxSlice';
-import { fetchFileListThunk, openFileThunk, saveFileThunk, closeTab, updateContent, updateContentThunk, selectTree, selectOpenTabs, selectActiveFile, selectCurrentFileContent, selectLoadingFile, selectSaving, selectTreeLoading, selectFiles } from './store/fileTreeSlice';
-import { selectMobilePanelActive, selectEditorSplitRatio, setMobilePanelActive } from './store/uiSlice';
+import {
+  initSandboxThunk, checkAuthThunk, fetchProjectsThunk,
+  selectSandboxId, selectAgentUrl, selectPreviewUrl,
+  selectSandboxLoading, selectSandboxError,
+  selectUser, selectAuthChecked, selectUserAuthLoading, selectProjects, selectProjectsLoading,
+  clearSandbox, restoreSandboxFromUrl, verifySandboxThunk,
+} from './store/sandboxSlice';
+import { fetchFileListThunk, openFileThunk, saveFileThunk, closeTab, updateContent, updateContentThunk, clearFileTree, selectTree, selectOpenTabs, selectActiveFile, selectCurrentFileContent, selectLoadingFile, selectSaving, selectTreeLoading, selectFiles } from './store/fileTreeSlice';
+import { clearAIChat } from './store/aiSlice';
+import { selectMobilePanelActive, setMobilePanelActive } from './store/uiSlice';
 
 // ── Components ─────────────────────────────────────────────────────────────
 import Topbar from './components/Topbar';
@@ -15,6 +27,7 @@ import Preview from './components/Preview';
 import Terminal from './components/Terminal';
 import AIChat from './components/AIChat';
 import StatusBar from './components/StatusBar';
+import PacmanLoader from './components/PacmanLoader';
 
 // ── Loading Screen ─────────────────────────────────────────────────────────
 function LoadingScreen({ message }) {
@@ -495,32 +508,60 @@ function HorizontalResizer({ onResize }) {
 // ── Main App ───────────────────────────────────────────────────────────────
 export default function App() {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
+
+  // Read ALL URL params — present when user reloads on /:userId/:projectTitle/:sandboxId
+  const {
+    sandboxId: urlSandboxId,
+    projectTitle: urlProjectTitle,
+    userId: urlUserId,
+  } = useParams() ?? {};
+
+  // ── Auth + projects ──
+  const user             = useSelector(selectUser);
+  console.log("user in app.jsx",user)
+  const authChecked      = useSelector(selectAuthChecked);
+  const userAuthLoading  = useSelector(selectUserAuthLoading);
+  const projects         = useSelector(selectProjects);
+  const projectsLoading  = useSelector(selectProjectsLoading);
 
   // ── Sandbox state ──
   const sandboxId = useSelector(selectSandboxId);
-  const agentUrl = useSelector(selectAgentUrl);
+  const agentUrl  = useSelector(selectAgentUrl);
   const previewUrl = useSelector(selectPreviewUrl);
-  const loading = useSelector(selectSandboxLoading);
-  const error = useSelector(selectSandboxError);
+  const loading   = useSelector(selectSandboxLoading);
+  const error     = useSelector(selectSandboxError);
 
   // ── File tree state ──
-  const tree = useSelector(selectTree);
-  const openTabs = useSelector(selectOpenTabs);
-  const activeFile = useSelector(selectActiveFile);
+  const tree           = useSelector(selectTree);
+  const openTabs       = useSelector(selectOpenTabs);
+  const activeFile     = useSelector(selectActiveFile);
   const currentContent = useSelector(selectCurrentFileContent);
-  const loadingFile = useSelector(selectLoadingFile);
-  const saving = useSelector(selectSaving);
-  const treeLoading = useSelector(selectTreeLoading);
-  const files = useSelector(selectFiles);
+  const loadingFile    = useSelector(selectLoadingFile);
+  const saving         = useSelector(selectSaving);
+  const treeLoading    = useSelector(selectTreeLoading);
+  const files          = useSelector(selectFiles);
 
   // ── UI state ──
   const mobilePanelActive = useSelector(selectMobilePanelActive);
 
   // ── Resizable layout state ──
-  // leftWidth: pixel width of the editor pane (left of vertical divider)
   const mainRef = useRef(null);
-  const [leftWidth, setLeftWidth] = useState(null); // null = 50% until measured
+  const [leftWidth, setLeftWidth] = useState(null);
   const [terminalHeight, setTerminalHeight] = useState(220);
+  const [aiChatWidth, setAIChatWidth] = useState(300);
+
+  // ── On mount: verify auth cookie ──
+  useEffect(() => { 
+    
+    dispatch(checkAuthThunk()); 
+
+  }, [dispatch]);
+
+  // ── Once logged in: load their projects ──
+  useEffect(() => {
+    if (user) dispatch(fetchProjectsThunk());
+  }, [user, dispatch]);
 
   // ── Load file tree once sandbox is ready ──
   useEffect(() => {
@@ -529,26 +570,92 @@ export default function App() {
     }
   }, [agentUrl, dispatch]);
 
+  // ── Restore / re-provision sandbox on page reload ──
+  // Fires once auth resolves + there is a sandboxId in the URL but none in Redux yet.
+  useEffect(() => {
+    if (!authChecked || !user || !urlSandboxId || sandboxId) return;
+
+    (async () => {
+      // 1. Ask the server whether this sandboxId is still valid
+      const verifyResult = await dispatch(
+        verifySandboxThunk({
+          userId:       urlUserId,
+          projectTitle: urlProjectTitle,
+          sandboxId:    urlSandboxId,
+        })
+      );
+
+      if (!verifySandboxThunk.fulfilled.match(verifyResult)) return;
+
+      const { createNewSandBox, agentUrl, previewUrl, project } = verifyResult.payload;
+   
+      if (createNewSandBox) {
+    
+        // 2a. Sandbox is stale / missing → start a fresh one
+        const startResult = await dispatch(
+          initSandboxThunk({
+            projectTitle: urlProjectTitle,
+            projectId:    project?.projectId ?? null,
+          })
+        );
+        if (initSandboxThunk.fulfilled.match(startResult)) {
+          const { sandboxId: newId } = startResult.payload;
+          const slugTitle = urlProjectTitle?.toLowerCase().replace(/[^a-z0-9]+/g, '-') ?? 'project';
+          navigate(`/${urlUserId}/${slugTitle}/${newId}`);
+        }
+      } else {
+        // 2b. Sandbox is valid → restore state using server-returned URLs
+        dispatch(restoreSandboxFromUrl({ sandboxId: urlSandboxId, agentUrl, previewUrl }));
+      }
+    })();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authChecked, user, urlSandboxId]);  // intentionally omit dispatch / navigate – stable refs
+
+  // ── Flush files & chat history ONLY when Project Title / User changes in URL ──
+  const prevProjectKeyRef = useRef(null);
+
+  useEffect(() => {
+    if (!urlProjectTitle) return;
+    const projectKey = `${urlUserId || ''}/${urlProjectTitle}`;
+    if (prevProjectKeyRef.current && prevProjectKeyRef.current !== projectKey) {
+      dispatch(clearFileTree());
+      dispatch(clearAIChat());
+    }
+    prevProjectKeyRef.current = projectKey;
+  }, [urlProjectTitle, urlUserId, dispatch]);
+
   // ── Auto-open first file ──
   useEffect(() => {
-    if (files.length > 0 && !activeFile) {
+    if (files.length > 0 && !activeFile && !treeLoading) {
       const firstSrcFile = files.find(f => f.endsWith('.jsx') || f.endsWith('.js'));
       if (firstSrcFile) {
         dispatch(openFileThunk({ agentUrl, filePath: firstSrcFile }));
       }
     }
-  }, [files, activeFile, agentUrl, dispatch]);
+  }, [files, activeFile, agentUrl, dispatch, treeLoading]);
 
   // ── Vertical resizer handler ──
   const handleVerticalResize = useCallback((clientX) => {
     if (!mainRef.current) return;
     const rect = mainRef.current.getBoundingClientRect();
     const sidebarWidth = 280; // fixed sidebar
-    const aiWidth = 300; // fixed AI pane
-    const available = rect.width - sidebarWidth - aiWidth - 5; // 5px divider
+    const available = rect.width - sidebarWidth - aiChatWidth - 5; // 5px divider
     const newLeft = Math.max(200, Math.min(clientX - rect.left - sidebarWidth, available - 200));
     setLeftWidth(newLeft);
-  }, []);
+  }, [aiChatWidth]);
+
+  // ── AI Chat resize handler ──
+  const handleAIChatResize = useCallback((newWidth) => {
+    setAIChatWidth(newWidth);
+    // Also re-clamp left pane if needed
+    if (leftWidth !== null && mainRef.current) {
+      const rect = mainRef.current.getBoundingClientRect();
+      const available = rect.width - 280 - newWidth - 5;
+      if (leftWidth > available - 200) {
+        setLeftWidth(Math.max(200, available - 200));
+      }
+    }
+  }, [leftWidth]);
 
   // ── Horizontal resizer handler ──
   const handleHorizontalResize = useCallback((clientY) => {
@@ -559,10 +666,51 @@ export default function App() {
   }, []);
 
   // ── Handlers ──
-  const handleInitSandbox = () => dispatch(initSandboxThunk());
-  const handleOpenFile = (filePath) => dispatch(openFileThunk({ agentUrl, filePath }));
-  const handleCloseTab = (filePath) => dispatch(closeTab(filePath));
-  const handleFilesUpdated = () => dispatch(fetchFileListThunk(agentUrl));
+
+  // ── URL slug helper ──
+  const toSlug = (str) =>
+    str.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+  // Existing project card clicked → create sandbox only (projectId sent)
+  const handleOpenProject = async (project) => {
+    dispatch(clearFileTree());
+    dispatch(clearAIChat());
+    const result = await dispatch(initSandboxThunk({
+      projectTitle: project.projectTitle,
+      projectId: project.projectId,
+    }));
+    if (initSandboxThunk.fulfilled.match(result)) {
+      const { sandboxId } = result.payload;
+
+      const uid       = user?.userId || user?._id || user || 'me';
+      const titleSlug = toSlug(project.projectTitle);
+      navigate(`/${uid}/${titleSlug}/${sandboxId}`);
+    }
+  };
+
+  // New project form submitted → server creates project + sandbox (projectId = null)
+  const handleCreateProject = async (projectTitle) => {
+    dispatch(clearFileTree());
+    dispatch(clearAIChat());
+    const result = await dispatch(initSandboxThunk({ projectTitle, projectId: null }));
+    if (initSandboxThunk.fulfilled.match(result)) {
+      const { sandboxId } = result.payload;
+      const uid       = user?.userId || user?._id || user || 'me';
+      const titleSlug = toSlug(projectTitle);
+      navigate(`/${uid}/${titleSlug}/${sandboxId}`);
+    }
+  };
+
+  const handleOpenFile     = (filePath) => dispatch(openFileThunk({ agentUrl, filePath }));
+  const handleCloseTab     = (filePath) => dispatch(closeTab(filePath));
+  const handleFilesUpdated = ()         => dispatch(fetchFileListThunk(agentUrl));
+  const handleBackHome = () => {
+    dispatch(clearSandbox());
+    dispatch(clearFileTree());
+    dispatch(clearAIChat());
+    prevProjectKeyRef.current = null;
+    navigate('/');
+  };
 
   // ── Debounced auto-save via updateContentThunk ──
   // Sync `updateContent` runs on every keystroke (local state only).
@@ -575,7 +723,7 @@ export default function App() {
     // 2. Debounce the sandbox write by 0.5 s
     if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
     autoSaveTimer.current = setTimeout(async () => {
-      const result = await dispatch(updateContentThunk({ agentUrl, filePath, content }));
+      const result = await dispatch(updateContentThunk({ agentUrl, filePath }));
       // 3. If write succeeded, refresh the preview after a short delay
       //    to give the dev server time to pick up the change.
       if (updateContentThunk.fulfilled.match(result)) {
@@ -599,15 +747,43 @@ export default function App() {
     }
   }, [dispatch, agentUrl, activeFile]);
 
-  // ── Screens ──
+  // ── Screen routing ──
+
+  // 1. Auth check in-flight → show loader until authChecked resolves
+  // !authChecked covers the race gap between first render and pending firing.
+  // userAuthLoading covers the remainder of the in-flight request.
+
+
+  if (!authChecked || userAuthLoading) {
+    return <LoadingScreen message="Checking authentication…" />;
+  }
+
+  // 2. Not logged in → Login page
+  if (!user) {
+    return <LoginPage />;
+  }
+
+  // 3. Logged in, no active sandbox → Project dashboard
   if (!sandboxId && !loading && !error) {
-    return <SandboxWelcome onCreate={handleInitSandbox} isCreating={false} />;
+    return (
+      <DashboardPage
+        user={user}
+        projects={projects}
+        loading={projectsLoading}
+        onOpenProject={handleOpenProject}
+        onCreateProject={handleCreateProject}
+      />
+    );
   }
+
+  // 4. Sandbox provisioning → Pacman loading screen
   if (loading) {
-    return <LoadingScreen message="Provisioning your React sandbox..." />;
+    return <PacmanLoader />;
   }
+
+  // 5. Error
   if (error) {
-    return <ErrorScreen error={error} onRetry={handleInitSandbox} />;
+    return <ErrorScreen error={error} onRetry={() => { dispatch(fetchProjectsThunk()); }} />;
   }
 
   // ── Shared content components ──
@@ -633,6 +809,8 @@ export default function App() {
   const aiContent = (
     <AIChat
       onFilesUpdated={handleFilesUpdated}
+      width={aiChatWidth}
+      onResize={handleAIChatResize}
     />
   );
 
@@ -695,6 +873,7 @@ export default function App() {
               activeFile={activeFile}
               onFileOpen={handleOpenFile}
               treeLoading={treeLoading}
+              onBackHome={handleBackHome}
             />
           </div>
 
@@ -752,13 +931,14 @@ export default function App() {
             </div>
           </div>
 
-          {/* Column 3: AI Chat — fixed width */}
+          {/* Column 3: AI Chat — resizable width */}
           <div style={{
-            width: '300px',
+            width: `${aiChatWidth}px`,
             flexShrink: 0,
             display: 'flex',
             flexDirection: 'column',
             overflow: 'hidden',
+            transition: 'width 0.05s',
           }}>
             {aiContent}
           </div>

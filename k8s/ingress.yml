@@ -5,21 +5,24 @@ metadata:
   labels:
     app.kubernetes.io/name: codebase-ingress
   annotations:
-    # Time in seconds to wait for a response from the pod
     nginx.ingress.kubernetes.io/proxy-read-timeout: "6000"
-
-    # Time in seconds to wait for data to be sent to the pod
     nginx.ingress.kubernetes.io/proxy-send-timeout: "6000"
-
-    # Time in seconds to establish a connection to the pod
     nginx.ingress.kubernetes.io/proxy-connect-timeout: "6000"
-
     nginx.ingress.kubernetes.io/affinity: "cookie"
     nginx.ingress.kubernetes.io/session-cookie-name: "route"
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "false"
 spec:
   ingressClassName: nginx
+  tls:
+    - hosts:
+       - api.react-forge.me
+       - "*.preview.react-forge.me"
+       - "*.agent.react-forge.me"
+      secretName: reactforge-wildcard-tls
   rules:
-    - http:
+   - host: api.react-forge.me
+     http:
         paths:
           - path: /api/sandbox
             pathType: Prefix
@@ -28,8 +31,15 @@ spec:
                 name: sandbox-service
                 port:
                   number: 80
-    - http:
-        paths:
+
+          - path: /api/notification
+            pathType: Prefix
+            backend:
+              service:
+                name: notification-service
+                port:
+                  number: 80
+
           - path: /api/auth
             pathType: Prefix
             backend:
@@ -37,8 +47,7 @@ spec:
                 name: auth-service
                 port:
                   number: 80
-    - http:
-        paths:
+
           - path: /api/ai
             pathType: Prefix
             backend:
@@ -46,8 +55,9 @@ spec:
                 name: ai-service
                 port:
                   number: 80
-    - host: "*.preview.localhost"
-      http:
+                  
+   - host: "*.preview.react-forge.me"
+     http:
         paths:
           - path: /
             pathType: Prefix
@@ -56,8 +66,9 @@ spec:
                 name: router-service
                 port:
                   number: 80
-    - host: "*.agent.localhost"
-      http:
+                  
+   - host: "*.agent.react-forge.me"
+     http:
         paths:
           - path: /
             pathType: Prefix

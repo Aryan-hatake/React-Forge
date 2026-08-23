@@ -133,6 +133,13 @@ const aiSlice = createSlice({
       state._abortPending = false;
     },
 
+    clearAIChat(state) {
+      state.messages = [WELCOME_MESSAGE];
+      state.streamLog = [];
+      state.isStreaming = false;
+      state.input = '';
+    },
+
     /** Internal — stores the controller so cancelStream can abort it */
     setAbortRef() {
       // Intentionally not stored in Redux state (not serializable).
@@ -150,6 +157,7 @@ export const {
   finishStreaming,
   cancelStream,
   clearAbortFlag,
+  clearAIChat,
   setAbortRef,
 } = aiSlice.actions;
 

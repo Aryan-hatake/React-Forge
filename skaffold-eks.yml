@@ -1,0 +1,60 @@
+apiVersion: skaffold/v4beta13
+kind: Config
+
+build:
+  tagPolicy:
+    sha256: {}
+
+  platforms:
+    - linux/amd64 # EKS t3.medium nodes are x86_64 — Mac M1/M2/M3 must cross-build
+
+  artifacts:
+    - image: 041517177400.dkr.ecr.ap-southeast-1.amazonaws.com/ai-orchestration
+      context: ai-orchestration
+      docker:
+        dockerfile: dockerfile
+
+    - image: 041517177400.dkr.ecr.ap-southeast-1.amazonaws.com/auth
+      context: auth
+      docker:
+        dockerfile: dockerfile
+
+    - image: 041517177400.dkr.ecr.ap-southeast-1.amazonaws.com/notification
+      context: notification
+      docker:
+        dockerfile: dockerfile
+
+    - image: 041517177400.dkr.ecr.ap-southeast-1.amazonaws.com/agent
+      context: sandbox/agent
+      docker:
+        dockerfile: dockerfile
+
+    - image: 041517177400.dkr.ecr.ap-southeast-1.amazonaws.com/router
+      context: sandbox/router
+      docker:
+        dockerfile: dockerfile
+
+    - image: 041517177400.dkr.ecr.ap-southeast-1.amazonaws.com/sandbox
+      context: sandbox/server
+      docker:
+        dockerfile: dockerfile
+
+    - image: 041517177400.dkr.ecr.ap-southeast-1.amazonaws.com/template
+      context: sandbox/template
+      docker:
+        dockerfile: dockerfile
+
+manifests:
+  rawYaml:
+    - k8s/ai-deploy.yml
+    - k8s/ai-service.yml
+    - k8s/auth-deploy.yml
+    - k8s/auth-service.yml
+    - k8s/sandbox-deploy.yml
+    - k8s/sandbox-service.yml
+    - k8s/router-deploy.yml
+    - k8s/router-service.yml
+    - k8s/notification-deploy.yml
+    - k8s/notification-service.yml
+    - k8s/ingress.yml
+    - k8s/rbac.yml

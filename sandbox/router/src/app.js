@@ -1,10 +1,17 @@
 import express from 'express'
 import morgan from 'morgan'
 import { createProxyMiddleware } from 'http-proxy-middleware'
+import { refreshTTL } from './config/redis.js';
 import http from 'http';
+import cors from 'cors'
 const app = express()
 
+app.use(express.json())
 app.use(morgan("dev"))
+app.use(cors({
+    origin: "https://react-forge.me",
+    credentials: true
+}))
 
 app.get("/health", (req, res) => {
     res.status(200).json({
@@ -57,6 +64,8 @@ app.use(async (req, res, next) => {
 
     const sandboxId = req.headers.host.split('.')[0];
 
+
+
     if (req.headers.host.split('.')[1] === "agent") {
 
         console.log("routing to  agent...")
@@ -82,7 +91,8 @@ server.on("upgrade", async (req, socket, head) => {
     const sandboxId = req.headers.host.split('.')[0];
     const host = req.headers.host;
     const type = host.split('.')[1];
-
+    console.log("hittinggg refreshhh................")
+    await refreshTTL(sandboxId);
     const target = `http://sandbox-service-${sandboxId}:3000`
 
 
