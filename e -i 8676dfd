@@ -1,0 +1,10 @@
+[33m9e87675[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m)[m remove OAuth credentials and use environment variables
+[33mea3dcfa[m feat: bootstrap core infrastructure including authentication, frontend, notification, and sandbox services with kubernetes deployments
+[33m8676dfd[m[33m ([m[1;31morigin/main[m[33m)[m feat(auth): initialize authentication service with Google OAuth
+[33m3aca97b[m feat: AI chat system functionality updated
+[33md1b9bb8[m feat: implement interactive terminal component, sandbox API service, and core state management for the IDE.
+[33m35ff0a2[m frontend integrated
+[33m7e2a5f6[m list and read files api created
+[33mbfdeac2[m agent container added
+[33m537ccad[m feat: scaffold sandbox application with React template and Kubernetes infrastructure configurations
+[33me34ef7e[m new files added in sandbox
