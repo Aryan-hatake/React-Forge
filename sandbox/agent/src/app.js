@@ -21,7 +21,7 @@ const io = new Server(server,{
 
 app.use(cors({
     origin : "https://react-forge.me",
-    methods : ["GET", "POST","PATCH","DELETE"]
+    methods : ["GET", "POST","PATCH","DELETE","OPTIONS"]
 }))
 
 app.use(morgan('dev'))
